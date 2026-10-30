@@ -381,7 +381,11 @@ def _should_render(attempt: TierAttempt) -> bool:
     # evidence when the browser is challenged too.
     if attempt.failure is AttemptFailure.BLOCK:
         return True
-    if attempt.fetched is None or not _looks_like_js_shell(attempt.fetched.raw_html):
+    if attempt.fetched is None:
+        return False
+    if attempt.failure is AttemptFailure.EXTRACTION and _is_cdn_challenge(attempt.fetched):
+        return True
+    if not _looks_like_js_shell(attempt.fetched.raw_html):
         return False
     if attempt.failure is AttemptFailure.EXTRACTION:
         return True
@@ -408,6 +412,12 @@ def _render_improved(attempt: TierAttempt, rendered: TierAttempt) -> bool:
         and rendered.failure is AttemptFailure.BLOCK
         and not rendered.fetched.headers.get("x-omniread-policy")
     )
+
+
+def _is_cdn_challenge(fetched: FetchedPage) -> bool:
+    """A 2xx the CDN itself marked as a bot challenge (EUR-Lex via AWS WAF)."""
+
+    return fetched.headers.get("x-amzn-waf-action", "").lower() == "challenge"
 
 
 def _looks_like_js_shell(raw_html: str) -> bool:

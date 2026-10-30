@@ -435,3 +435,30 @@ def test_auth_wall_scrubs_structured_data_side_channel(monkeypatch) -> None:
     assert result.completeness.status == "unknown"
     assert result.content == ""
     assert result.structured_data == {}
+
+
+def test_cdn_challenge_response_escalates_to_the_browser(monkeypatch) -> None:
+    """EUR-Lex answers a plain client with HTTP 202 and a stub script page marked
+    `x-amzn-waf-action: challenge`. That is a bot challenge, not a page with nothing
+    in it, so a real browser must get a turn instead of the read ending on 'no content'."""
+
+    challenge = FetchedPage(
+        raw_html="<html><head><script>window.awsWafCookieDomainList=[]</script></head></html>",
+        http_status=202,
+        final_url="https://example.test/law",
+        headers={"content-type": "text/html", "x-amzn-waf-action": "challenge"},
+        block_signal=detect_block_page("<html></html>", http_status=202),
+    )
+    monkeypatch.setattr(ladder, "fetch_static", lambda url: challenge)
+    rendered_urls: list[str] = []
+
+    def render(url: str) -> FetchedPage:
+        rendered_urls.append(url)
+        return _page("rendered_spa.html")
+
+    result = ladder.read(
+        "https://example.test/law", clock=lambda: FIXED_TIME, render=render
+    )
+
+    assert rendered_urls == ["https://example.test/law"]
+    assert result.provenance.tier == 2
