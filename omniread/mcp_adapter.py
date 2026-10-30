@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import asdict, dataclass
 import secrets
 
@@ -100,10 +101,12 @@ def create_server(*, adapter: McpAdapter):
     except ImportError as exc:
         raise DependencyError("The MCP server requires the official `mcp` Python SDK") from exc
 
+    # The adapter blocks on the network. Run each call on a worker thread so reads
+    # overlap and the event loop keeps answering pings and cancellations.
     server = FastMCP("omniread")
 
     @server.tool()
-    def read_url(url: str, budget_tokens: int | None = None, full: bool = False):
+    async def read_url(url: str, budget_tokens: int | None = None, full: bool = False):
         """Read a web page and get told, with evidence, whether the read was complete.
 
         Prefer this over a plain fetch whenever being wrong about the content would
@@ -131,10 +134,12 @@ def create_server(*, adapter: McpAdapter):
         so a bounded read stays honest about being bounded.
         """
 
-        return adapter.read_url(url, budget_tokens=budget_tokens, full=full)
+        return await asyncio.to_thread(
+            adapter.read_url, url, budget_tokens=budget_tokens, full=full
+        )
 
     @server.tool()
-    def read_section(handle: str, anchor: str):
+    async def read_section(handle: str, anchor: str):
         """Fetch one section of a page you already read, by its outline anchor.
 
         Use the handle returned by `read_url` and an anchor from `outline.sections`.
@@ -143,10 +148,10 @@ def create_server(*, adapter: McpAdapter):
         sections you actually need.
         """
 
-        return adapter.read_section(handle, anchor)
+        return await asyncio.to_thread(adapter.read_section, handle, anchor)
 
     @server.tool()
-    def read_more(handle: str):
+    async def read_more(handle: str):
         """Escalate an earlier bounded read to full coverage.
 
         Use this when a `read_url` result came back with `coverage: core`, meaning it
@@ -154,6 +159,6 @@ def create_server(*, adapter: McpAdapter):
         out to matter. Takes the handle from that read.
         """
 
-        return adapter.read_more(handle)
+        return await asyncio.to_thread(adapter.read_more, handle)
 
     return server

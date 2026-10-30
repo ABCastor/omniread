@@ -157,3 +157,39 @@ def test_every_mcp_tool_ships_a_real_description() -> None:
     # An agent must learn the honesty contract from the tool itself.
     for term in ("complete", "incomplete", "unknown", "abstract_only"):
         assert term in read_url.description
+
+
+def test_mcp_reads_run_concurrently_and_never_freeze_the_server() -> None:
+    """One slow read must not block the others, nor the server's own pings.
+
+    The tools used to be plain `def` functions, which FastMCP runs on the event loop.
+    A codemode script that read five papers at once then took the sum of all five
+    (131 s measured against a 60 s client timeout), and a hung fetch left the server
+    unable to answer anything until it finished, so clients timed out or dropped it.
+    """
+
+    import threading
+    import time
+
+    from omniread.mcp_adapter import create_server
+
+    both_started = threading.Barrier(2, timeout=5)
+
+    class SlowReader:
+        def read(self, url: str, *, budget, full, clock, render=None) -> ReadResult:
+            both_started.wait()  # only passes if two reads run at the same time
+            time.sleep(0.4)
+            return _result(full=full)
+
+    server = create_server(adapter=McpAdapter(reader=SlowReader(), clock=lambda: FIXED_TIME))
+
+    async def scenario() -> float:
+        started = time.monotonic()
+        await asyncio.gather(
+            server.call_tool("read_url", {"url": "https://example.test/a"}),
+            server.call_tool("read_url", {"url": "https://example.test/b"}),
+            server.list_tools(),
+        )
+        return time.monotonic() - started
+
+    assert asyncio.run(scenario()) < 0.9
