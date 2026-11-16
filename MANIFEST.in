@@ -1,5 +1,6 @@
 recursive-include tests *.py *.html *.json *.xml *.md
 recursive-include docs *.md *.txt *.svg
+recursive-include bench *.py
 include README.md LICENSE
 exclude tests/fixtures/patents_*.html
 exclude tests/fixtures/oa_probe_2026-07-28.json

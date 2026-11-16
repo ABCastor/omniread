@@ -77,4 +77,8 @@ The 43 characters on G2 are block-page text, not a successful article read. Tota
 
 ### Automated verification
 
-Baseline before changes: 324 passed. The text-mode regression was observed failing before the CLI fix. The implementation adds offline fixture/verdict/dispatch tests, real subprocess lifecycle tests (no browser or network), and text-mode budget/full tests. See the implementation handoff for the final suite receipt.
+Baseline before changes: 324 passed. The text-mode regression was observed failing before the CLI fix. Final verification: 356 passed with the stealth extra; 351 passed and five psutil-dependent lifecycle tests skipped in a separate environment without Scrapling, Patchright or psutil. Both runs used `python -m pytest -q`. The implementation adds offline fixture/verdict/dispatch tests, real subprocess lifecycle tests (no browser or network), and text-mode budget/full tests. The existing optional PySocks warning appears in both environments.
+
+`ruff check --select E9,F63,F7,F82 omniread tests scripts bench` and `git diff --check` passed. `python -m build` produced the source archive and wheel; inspection confirmed both stealth modules are present and Scrapling/psutil requirements are conditional on the `stealth` extra. The benchmark script is included in the source archive. No worker/browser processes or temporary profiles remained after verification.
+
+Next acceptance check: repeat the four-URL benchmark on the owner's Mac with both browser tiers installed. That is the remaining environment-specific evidence gap; no universal Cloudflare bypass claim is made.
