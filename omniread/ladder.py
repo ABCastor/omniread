@@ -8,6 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
+from . import stealth
 from ._html import has_pagination
 from .extract import ExtractedPage, extract_page
 from .fetch import FetchedPage, _validate_http_url, detect_block_page, fetch_static
@@ -70,8 +71,10 @@ def read(
     """Read a URL through the generic ladder and return the typed contract.
 
     Tier 0 is a companion probe inside extraction, never a generic shortcut. Tier 2
-    renders a likely JavaScript shell or one bot challenge. Pagination does not
-    trigger rendering. The caller injects a clock for deterministic provenance.
+    renders a likely JavaScript shell or one bot challenge. Optional Tier 3 tries
+    an isolated stealth browser only for an unresolved bot challenge, before any
+    authenticated retry. Pagination does not trigger rendering. The caller injects
+    a clock for deterministic provenance.
     """
 
     if clock is None:
@@ -94,6 +97,10 @@ def read(
             rendered = _attempt_tier2(url, renderer)
             if _render_improved(attempt, rendered):
                 attempt = rendered
+            if _is_bot_challenge(attempt) and stealth.available():
+                recovered = _attempt_tier3(url)
+                if _render_improved(attempt, recovered):
+                    attempt = recovered
         if (
             (auth_profile is not None or browser_auth)
             and _should_try_authenticated(attempt)
@@ -244,6 +251,15 @@ def _attempt_tier2(url: str, render: Renderer) -> TierAttempt:
         tier=2,
         engine="playwright-chromium+trafilatura",
         fetcher=render,
+    )
+
+
+def _attempt_tier3(url: str) -> TierAttempt:
+    return _attempt(
+        url,
+        tier=3,
+        engine="scrapling-stealth+trafilatura",
+        fetcher=stealth.fetch_stealth,
     )
 
 
@@ -411,6 +427,24 @@ def _render_improved(attempt: TierAttempt, rendered: TierAttempt) -> bool:
         attempt.failure is AttemptFailure.BLOCK
         and rendered.failure is AttemptFailure.BLOCK
         and not rendered.fetched.headers.get("x-omniread-policy")
+    )
+
+
+def _is_bot_challenge(attempt: TierAttempt) -> bool:
+    """Do not spend a stealth browser on auth, consent, bare 403s or content gaps."""
+    fetched = attempt.fetched
+    if fetched is None or fetched.block_signal.auth_required:
+        return False
+    if fetched.headers.get("x-omniread-policy") or attempt.tier >= 4:
+        return False
+    if _is_cdn_challenge(fetched):
+        return True
+    if attempt.failure is not AttemptFailure.BLOCK:
+        return False
+    return any(
+        "challenge" in reason.lower()
+        or ("known block title:" in reason.lower() and "access denied" not in reason.lower())
+        for reason in fetched.block_signal.reasons
     )
 
 

@@ -32,6 +32,7 @@ python -m pip install '.[pdf]'       # PDF papers
 python -m pip install '.[mcp]'       # MCP server
 python -m pip install '.[youtube]'   # YouTube transcripts
 python -m pip install '.[academic]'  # PDF papers and Docling OCR
+python -m pip install '.[stealth]'   # Optional bot-challenge recovery
 ```
 
 [Trafilatura](https://github.com/adbar/trafilatura) extracts the text; [curl_cffi](https://github.com/lexiforest/curl_cffi) retrieves pages. Downloaded dependencies keep their own licenses, listed in [dependency notes](docs/dependencies.md).
@@ -73,6 +74,23 @@ npx playwright install chromium
 ```
 
 Requires [Node.js](https://nodejs.org/) 22 or later. This default directory is discovered automatically; `OMNIREAD_PLAYWRIGHT_ROOT` selects another directory containing `package.json` and Playwright. The legacy `OMNIREAD_DEFUDDLE_PLAYWRIGHT_ROOT` remains supported. The renderer uses bundled Chromium and never selects your system Chrome. Without Gaddi, `login` can create a separate persistent Chromium profile.
+
+### Optional stealth recovery
+
+Install the `stealth` extra, then download its isolated Chromium once:
+
+```sh
+python -m pip install '.[stealth]'   # or 'omniread[stealth]' for an installed release
+PLAYWRIGHT_SKIP_BROWSER_GC=1 python -m patchright install chromium
+# Linux only, if browser system libraries are missing:
+python -m patchright install-deps chromium
+```
+
+Scrapling's [stealth browser](https://scrapling.readthedocs.io/en/latest/fetching/stealthy/) runs as tier 3 only when a bot challenge remains after the ordinary renderer. It runs before any optional authenticated/Gaddi retry. Ordinary pages, pagination, login/paywalls, consent walls and bare HTTP denials do not trigger it. Without the extra, the ladder is unchanged.
+
+Each attempt uses a temporary profile, a 70-second deadline, a sampled 2 GiB browser-tree memory ceiling and an 8 MiB HTML capture limit. Its browser and profile are cleaned up after success or failure. It never connects to your Chrome or reuses your logins. Clearing a challenge is not proof of completeness: the HTML still goes through the same extraction and verification.
+
+See [setup, limits and benchmark](docs/stealth.md), including why the decisive test must run on your home connection.
 
 ## MCP and development
 
