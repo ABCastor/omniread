@@ -64,6 +64,7 @@ def emit(result: ReadResult, *, as_json: bool) -> None:
         print(json.dumps(asdict(result), ensure_ascii=False, indent=2))
     else:
         print(_human_outline(result))
+        print("\n" + result.content)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import sys
 
+import pytest
+
 from omniread import cli
 from omniread.renderer import LoginResult
 from omniread.types import Completeness, Outline, Provenance, ReadResult, Section
@@ -13,7 +15,7 @@ from omniread.types import Completeness, Outline, Provenance, ReadResult, Sectio
 def _result() -> ReadResult:
     return ReadResult(
         url="https://example.test/article",
-        content="FULL CONTENT IS ONLY IN JSON MODE",
+        content="PAGE TEXT AFTER THE OUTLINE",
         outline=Outline(
             sections=[
                 Section(
@@ -64,7 +66,7 @@ def test_json_cli_emits_full_typed_contract(monkeypatch, capsys) -> None:
     assert cli.main(["https://example.test/article", "--json", "--budget", "50"]) == 0
     payload = json.loads(capsys.readouterr().out)
 
-    assert payload["content"] == "FULL CONTENT IS ONLY IN JSON MODE"
+    assert payload["content"] == "PAGE TEXT AFTER THE OUTLINE"
     assert payload["completeness"]["status"] == "complete"
     assert payload["provenance"]["tier"] == 1
     assert observed["budget"] == 50
@@ -87,7 +89,8 @@ def test_human_cli_is_outline_first(monkeypatch, capsys) -> None:
     assert "Coverage: full" in output
     assert "# Outline" in output
     assert "[#article]" in output
-    assert "FULL CONTENT IS ONLY IN JSON MODE" not in output
+    assert "PAGE TEXT AFTER THE OUTLINE" in output
+    assert output.index("# Outline") < output.index("PAGE TEXT AFTER THE OUTLINE")
 
 
 def test_full_flag_reaches_the_core(monkeypatch, capsys) -> None:
@@ -119,6 +122,30 @@ def test_explicit_read_subcommand_and_bare_url_are_both_supported(
     assert cli.main(["https://example.test/article", "--json"]) == 0
     capsys.readouterr()
     assert calls == ["https://example.test/article", "https://example.test/article"]
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_text_read_prints_real_core_or_full_content(monkeypatch, capsys, full):
+    from omniread import ladder
+    from omniread.fetch import FetchedPage, detect_block_page
+
+    url = "https://example.test/article"
+    html = (Path(__file__).parent / "fixtures" / "normal_article.html").read_text()
+    page = FetchedPage(html, 200, url, {}, detect_block_page(html, http_status=200))
+    monkeypatch.setattr(ladder, "fetch_static", lambda url: page)
+    monkeypatch.setattr(cli, "read", ladder.read)
+    fixed = datetime(2026, 11, 16, tzinfo=timezone.utc)
+    monkeypatch.setattr(cli, "_utc_now", lambda: fixed)
+    complete = ladder.read(url, full=True, clock=lambda: fixed)
+    budget = complete.outline.sections[0].token_count
+    expected = ladder.read(url, budget=budget, full=full, clock=lambda: fixed)
+
+    args = ["read", url, "--budget", str(budget)] + (["--full"] if full else [])
+    assert cli.main(args) == 0
+    assert capsys.readouterr().out == cli._human_outline(expected) + "\n\n" + expected.content + "\n"
+    assert expected.content
+    assert expected.truncated is not full
+    assert expected.coverage == ("full" if full else "core")
 
 
 def test_login_subcommand_never_accepts_or_reads_credentials(
