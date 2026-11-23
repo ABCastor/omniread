@@ -75,6 +75,19 @@ The 43 characters on G2 are block-page text, not a successful article read. Tota
 
 **These datacenter results do not predict the owner's home connection.** Cloudflare decisions depend on IP reputation, browser fingerprint and timing. The decisive benchmark remains a repeat on the owner's Mac, with both browser tiers installed. This evidence supports adding an honest recovery attempt, not a guarantee of Turnstile bypass or a broad success-rate claim.
 
+### Home-connection observation (macOS), 2026-11-23
+
+macOS on a residential connection, Python 3.13.5, Scrapling 0.5.1, Patchright's Chromium. Same four URLs, `python bench/stealth.py --urls-file urls.txt`.
+
+| Public URL | Tier 1 / tier 2 | Tier 3 outcome | Selected tier | Verdict | Content chars | Total seconds |
+|---|---|---|---|---|---:|---:|
+| https://www.scrapingcourse.com/antibot-challenge | Block / block | Passed the challenge ("You bypassed the Antibot challenge!") | 3 | unknown (page too small to certify) | 72 | 72.51 |
+| https://nopecha.com/demo/cloudflare | Block / block | Retrieval failed | 1, original evidence | unknown | 0 | 123.71 |
+| https://www.g2.com/products/github/reviews | Block / block | Still blocked | 1, original evidence | unknown | 43 | 12.40 |
+| https://stackoverflow.com/questions/tagged/python | Block / block | Recovered the first page | 3 | incomplete (later pages missing) | 8,101 | 11.15 |
+
+From a home connection the tier recovers two of the four challenge pages, against one from a datacenter. It does not defeat every challenge, so the authenticated browser fallback stays.
+
 ### Automated verification
 
 Baseline before changes: 324 passed. The text-mode regression was observed failing before the CLI fix. Final verification: 356 passed with the stealth extra; 351 passed and five psutil-dependent lifecycle tests skipped in a separate environment without Scrapling, Patchright or psutil. Both runs used `python -m pytest -q`. The implementation adds offline fixture/verdict/dispatch tests, real subprocess lifecycle tests (no browser or network), and text-mode budget/full tests. The existing optional PySocks warning appears in both environments.
