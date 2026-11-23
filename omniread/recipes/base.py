@@ -10,6 +10,7 @@ from typing import ClassVar, Pattern
 
 from curl_cffi import requests
 
+from .._tls import ca_bundle
 from ..auth import ProfileStore
 from ..ladder import Clock, Renderer, clock_iso
 from ..tokens import build_outline, cost_for_omitted_sections, truncate_to_budget
@@ -68,6 +69,7 @@ class RecipeHttpClient:
                 timeout=45,
                 allow_redirects=allow_redirects,
                 impersonate="chrome",
+                verify=ca_bundle(),
                 stream=max_bytes is not None,
             )
             status = int(response.status_code)

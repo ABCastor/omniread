@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlsplit
 from curl_cffi import requests
 from selectolax.parser import HTMLParser
 
+from ._tls import ca_bundle
 from ._html import _attr, _is_hidden, declared_word_count, extract_json_ld, visible_dom_snapshot
 from .types import PolicyError, RetrievalError
 
@@ -95,6 +96,7 @@ def fetch_static(url: str, *, timeout: float = 30.0) -> FetchedPage:
             response = requests.get(
                 next_url,
                 impersonate="chrome",
+                verify=ca_bundle(),
                 timeout=timeout,
                 allow_redirects=True,
             )
