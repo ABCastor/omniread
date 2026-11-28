@@ -73,7 +73,7 @@ OMNIREAD_PLAYWRIGHT_ROOT=<node-playwright-directory> python bench/stealth.py --j
 
 The 43 characters on G2 are block-page text, not a successful article read. Total times include earlier tiers, not just stealth. One of four challenge-protected URLs yielded real content through stealth; none produced a complete verdict. A separate direct stealth smoke read of `https://example.com` returned HTTP 200, a 1,989-character HTML capture and no block signal, validating browser setup and response conversion.
 
-**These datacenter results do not predict the owner's home connection.** Cloudflare decisions depend on IP reputation, browser fingerprint and timing. The decisive benchmark remains a repeat on the owner's Mac, with both browser tiers installed. This evidence supports adding an honest recovery attempt, not a guarantee of Turnstile bypass or a broad success-rate claim.
+**These datacenter results do not predict a residential connection.** Cloudflare decisions depend on IP reputation, browser fingerprint and timing, so the decisive benchmark is a run from a home connection with both browser tiers installed (below). This evidence supports adding an honest recovery attempt, not a guarantee of Turnstile bypass or a broad success-rate claim.
 
 ### Home-connection observation (macOS), 2026-11-23
 
@@ -94,4 +94,4 @@ Baseline before changes: 324 passed. The text-mode regression was observed faili
 
 `ruff check --select E9,F63,F7,F82 omniread tests scripts bench` and `git diff --check` passed. `python -m build` produced the source archive and wheel; inspection confirmed both stealth modules are present and Scrapling/psutil requirements are conditional on the `stealth` extra. The benchmark script is included in the source archive. No worker/browser processes or temporary profiles remained after verification.
 
-Next acceptance check: repeat the four-URL benchmark on the owner's Mac with both browser tiers installed. That is the remaining environment-specific evidence gap; no universal Cloudflare bypass claim is made.
+The environment-specific evidence comes from repeating the four-URL benchmark on a home connection with both browser tiers installed (next section). No universal Cloudflare bypass claim is made.

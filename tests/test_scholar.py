@@ -2059,7 +2059,7 @@ def test_unlock_path_never_points_at_a_doi_redirector() -> None:
 
 # --- Free to read at the publisher, open access nowhere ---------------------
 #
-# The 2026-08-18 miss: BJSM 2025;59(2):78-90 (PMID 39638438) is marked FREE on
+# The motivating case: BJSM 2025;59(2):78-90 (PMID 39638438) is marked FREE on
 # bjsm.bmj.com and carries its whole body there, while Unpaywall, OpenAlex,
 # Crossref and Europe PMC all report "subscription required". Every rung keyed on
 # an OA index therefore found nothing and the paper was reported paywalled.
