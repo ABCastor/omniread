@@ -238,6 +238,10 @@ def _markdown_headings(markdown: str) -> tuple[str, ...]:
 
 
 def _normalize_heading(value: str) -> str:
+    # Reduce Markdown links to their text first: Sphinx and similar generators append
+    # permalink anchors (`# Title[¶](https://...)`) whose URL must not leak into the
+    # words being compared with the DOM heading ("Title ¶").
+    value = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", value)
     value = re.sub(r"[`*_~\[\]()]", "", value)
     value = re.sub(r"[^\w]+", " ", value.lower(), flags=re.UNICODE)
     return normalize_space(value)

@@ -74,12 +74,43 @@ def test_budget_truncation_stops_at_first_non_fitting_section() -> None:
     assert bounded.omitted == ["data", "example", "example-2"]
 
 
-def test_budget_never_cuts_an_oversized_first_section_midway() -> None:
+def test_oversized_first_section_returns_its_head_cut_on_a_paragraph_boundary() -> None:
+    # Regression: a budget smaller than the first section used to return EMPTY content.
+    paragraphs = [f"Paragraph {i} " + " ".join(f"word{i}x{j}" for j in range(60)) for i in range(8)]
+    markdown = "# Big page\n\n" + "\n\n".join(paragraphs)
+    outline = build_outline(markdown)
+    assert len(outline.sections) == 1
+    budget = outline.sections[0].token_count // 2
+
+    bounded = truncate_to_budget(markdown, budget)
+
+    assert bounded.truncated is True
+    assert bounded.content.startswith("# Big page\n\nParagraph 0")
+    body, _, note = bounded.content.partition("\n\n[OmniRead:")
+    assert tokens.count_tokens(body) <= budget
+    assert body.endswith(paragraphs[len(body.split("\n\nParagraph ")) - 2].split()[-1])  # whole paragraph
+    assert "was cut here" in note and "#big-page" in note
+    assert bounded.omitted == ["big-page"]
+    assert bounded.partial == "big-page"
+    assert paragraphs[-1] not in bounded.content
+
+
+def test_oversized_first_section_with_one_giant_paragraph_still_returns_a_head() -> None:
+    markdown = "# Wall\n\n" + " ".join(f"w{i}" for i in range(2000))
+
+    bounded = truncate_to_budget(markdown, 100)
+
+    assert bounded.content.startswith("# Wall")
+    assert tokens.count_tokens(bounded.content.partition("\n\n[OmniRead:")[0]) <= 100
+    assert bounded.omitted == ["wall"]
+
+
+def test_oversized_first_section_followed_by_others_names_all_omissions() -> None:
     outline = build_outline(MARKDOWN)
 
     bounded = truncate_to_budget(MARKDOWN, outline.sections[0].token_count - 1)
 
-    assert bounded.content == ""
+    assert bounded.content.startswith("# Overview")
     assert bounded.truncated is True
     assert bounded.omitted == ["overview", "data", "example", "example-2"]
 

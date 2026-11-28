@@ -34,6 +34,7 @@ class TruncatedContent:
     content: str
     truncated: bool
     omitted: list[str]
+    partial: str | None = None  # anchor of a section cut mid-way (its head is in ``content``)
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,11 +130,48 @@ def truncate_to_budget(markdown: str, budget: int | None) -> TruncatedContent:
         used += chunk.section.token_count
 
     omitted = [chunk.section.anchor for chunk in chunks[first_omitted:]]
+    if not kept and chunks and budget > 0:
+        # The first section alone exceeds the budget. Returning nothing would be a silent
+        # empty read, so return its head cut on a paragraph boundary and say what is missing.
+        first = chunks[0]
+        # The budget bounds the head; the one-line note naming the cut is fixed overhead.
+        head = _head_within_budget(first.markdown, budget)
+        if head:
+            left_out = max(first.section.token_count - count_tokens(head), 0)
+            return TruncatedContent(
+                content=head + _partial_note(first.section, left_out),
+                truncated=True,
+                omitted=omitted,
+                partial=first.section.anchor,
+            )
     return TruncatedContent(
         content="".join(kept).rstrip(),
         truncated=True,
         omitted=omitted,
     )
+
+
+def _partial_note(section: Section, left_out: int) -> str:
+    return (
+        f"\n\n[OmniRead: section \"{section.heading}\" (#{section.anchor}) was cut here at the "
+        f"token budget; about {left_out} of its {section.token_count} tokens are omitted]"
+    )
+
+
+def _head_within_budget(markdown: str, budget: int) -> str:
+    """Longest prefix within ``budget`` tokens, ending on a paragraph (else line, else word) boundary."""
+
+    for pattern in (r"\n\s*\n", r"\n", r"\s+"):
+        pieces = re.split(f"({pattern})", markdown)
+        head = ""
+        for index in range(0, len(pieces), 2):
+            candidate = head + (pieces[index - 1] if index else "") + pieces[index]
+            if count_tokens(candidate) > budget:
+                break
+            head = candidate
+        if head.strip():
+            return head.rstrip()
+    return ""
 
 
 def cost_for_omitted_sections(

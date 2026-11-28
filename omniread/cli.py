@@ -150,7 +150,7 @@ def _human_outline(result: ReadResult) -> str:
         f"Token counter: {tokenizer_backend()} (all counts approximate)",
     ]
     if result.truncated:
-        lines.append(f"Truncated on section boundaries; omitted: {', '.join(result.omitted)}")
+        lines.append(f"Truncated at the budget; omitted (the first entry may be a section cut part-way): {', '.join(result.omitted)}")
     if result.cost_to_complete is not None:
         cost = result.cost_to_complete
         lines.append(

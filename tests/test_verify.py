@@ -387,6 +387,35 @@ def test_headings_rendered_as_text_not_markdown_are_not_incomplete() -> None:
     assert evidence["heading_presence"].passed is True
 
 
+def test_sphinx_permalink_markdown_headings_match_dom_headings() -> None:
+    # Regression: `# Search API[¶](https://...)` was not matched to the DOM heading
+    # "Search API ¶" because the permalink URL leaked into the normalised words.
+    titles = ["Search API", "Parameters", "Results", "Engines", "Errors", "Examples", "Limits"]
+    raw_html = (
+        "<html><head><title>Search API</title></head><body><main>"
+        + "".join(
+            f'<h2>{t}<a class="headerlink" href="#x{i}">¶</a></h2><p>'
+            + " ".join(f"s{i}w{j}" for j in range(40))
+            + "</p>"
+            for i, t in enumerate(titles)
+        )
+        + "</main></body></html>"
+    )
+    fetched = _fetched(raw_html, url="https://docs.example.test/dev/search_api.html")
+    markdown = "\n\n".join(
+        f"## {t}[¶](https://docs.example.test/dev/search_api.html#x{i})\n\n"
+        + " ".join(f"s{i}w{j}" for j in range(40))
+        for i, t in enumerate(titles)
+    )
+    extracted = ExtractedPage(markdown=markdown, structured_data=None, canonical_url=fetched.final_url)
+
+    verdict = verify_completeness(fetched, extracted)
+    evidence = {item.name: item for item in verdict.evidence}
+
+    assert evidence["heading_presence"].passed is True
+    assert verdict.status != "incomplete"
+
+
 def _headingless_pdf_extraction(word_count: int) -> ScholarExtraction:
     body = " ".join(f"bodyword{i}" for i in range(word_count))
     return ScholarExtraction(
