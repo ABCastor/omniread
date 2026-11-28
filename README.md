@@ -6,6 +6,8 @@ OmniRead is a Python web reader for AI agents that returns Markdown with a compl
 
 An extracted page can contain readable prose while missing entire sections. OmniRead compares the extraction against evidence from the source, including headings, declared word counts and pagination, so callers can see gaps before relying on the text.
 
+To find the pages in the first place, its sibling omnisearch searches the web and reports which engines answered; OmniRead then reads the results.
+
 ## Works with Gaddi
 
 [Gaddi](https://github.com/ABCastor/gaddi) gives an agent access to your existing Chrome tabs and logins. OmniRead turns the captured page into Markdown, a section index and evidence of what may be missing. Gaddi’s `browser_read` already uses OmniRead when it is installed.
